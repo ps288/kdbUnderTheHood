@@ -9,7 +9,7 @@
 K return_bytes(void *p, size_t len)
 {
     K x=ktn(KG,len);
-    memcpy(kG(x),p,x->n);
+    memcpy(kG(x),p,len);
     return x;
 }
 
@@ -66,6 +66,7 @@ K returnBytesX(K x)
                 case   98: return return_bytes(x,16); break;
                 case   99: return return_bytes(x,32); break;
                 case   100: return return_bytes(x,16+8*xn); break;
+                case   101: return return_bytes(x,16); break;
                 case   102: return return_bytes(x,16); break;
                 case   103: return return_bytes(x,16); break;
                 case   104: return return_bytes(x,16+8*xn); break;
@@ -82,6 +83,13 @@ K returnBytesX(K x)
 K getCount(K x)
 {
         return kj(xn);
+}
+
+K getAddress(K x)
+{
+        K r=ktn(KG,8);
+        memcpy(kG(r),&x,8);
+        return r;
 }
 
 K getMemLocation(K x)

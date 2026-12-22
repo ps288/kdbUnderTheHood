@@ -17,6 +17,8 @@ getCount:`returnBytesX 2:(`getCount;1);                         //need this to g
 //A bad memory location will cause a crash
 getMemLocation:`returnBytesX 2:(`getMemLocation;1);
 
+getAddress:`returnBytesX 2:(`getAddress;1);
+
 //takes a memory location an returns the type of kdb object there
 //same warnings above apply here
 getTypeMemLocation:`returnBytesX 2:(`getTypeMemLocation;1);
