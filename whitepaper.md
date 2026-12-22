@@ -72,10 +72,10 @@ This isn't quite right. -8! is used for serializing for IPC. Although for atoms 
 
 #### Attempt 2
 
-We use the C API to read the literal bytes representing the k0 struct for the underlying object and put these bytes into a kdb+ byte list. We call this function rbx - short for return bytes. We use the 2: dynamic load capability to load this function into kdb+.
+We use the C API to read the literal bytes representing the k0 struct for the underlying object and put these bytes into a kdb+ byte list. We call this function objBytes, as it returns the bytes of an object. We use the 2: dynamic load capability to load this function into kdb+.
 
 ```q
-q)rbx 7j
+q)objBytes 7j
 0x0080f900010000000700000000000000
 q)
 ```
@@ -84,7 +84,7 @@ This is correct, however not that clear.
 
 #### Attempt 3
 
-Lets write a function in q to split the result of rbx into the corresponding members of the k0 struct. We'll call this function formatBytes. We add some comments to the output below to help see the values.
+Lets write a function in q to split the result of objBytes into the corresponding members of the k0 struct. We'll call this function formatBytes. We add some comments to the output below to help see the values.
 
 ```q
 q)formatBytes 7j
@@ -96,13 +96,13 @@ q)formatBytes 7j
 0x0700000000000000    <---- j - the 8 byte long containing   (size: 8 bytes)
 
 *Note the helper function creates a couple of temporary extra references to the object
-Which is why the value for r here differs to the result of rbx
+Which is why the value for r here differs to the result of objBytes
 ```
 
 Finally we have another formatting function to convert bytes to an integer:
 
 ```q
-q)formatInts formatBytes 7j
+q)fieldsToInts formatBytes 7j
 0        <-- m
 -128     <-- a
 -7       <-- t
@@ -119,9 +119,9 @@ First, generally we can use sv to convert a list of 2/4/8 bytes to shorts/ints/l
 q)"j"$0xf9   //incorrect
 249
 q)
-q)TWOSC:-128 64 32 16 8 4 2 1;
-q)twosc:{sum TWOSC * 0b vs x}
-q)twosc 0xf9
+q)BITWEIGHTS:-128 64 32 16 8 4 2 1;
+q)byteToInt:{sum BITWEIGHTS * 0b vs x}
+q)byteToInt 0xf9
 -7
 ```
 
@@ -268,7 +268,7 @@ We will revisit these data structures in the next section.
 
 ## Section 2: Memory Management
 
-We see that for the kdb objects which are not atoms or simple lists kdb makes use of pointers. We would like to inspect the k0 structs at those memory addresses to confirm what we describe above is really correct. We need a new function similar to rbx which instead of taking the kdb object directly takes a list of bytes representing the location to that kdb object. We again implement this function using the C API and again lets wrap it in a kdb formatting function so we can view the data more clearly - lets call that function formatBytesMem.
+We see that for the kdb objects which are not atoms or simple lists kdb makes use of pointers. We would like to inspect the k0 structs at those memory addresses to confirm what we describe above is really correct. We need a new function similar to objBytes which instead of taking the kdb object directly takes a list of bytes representing the location to that kdb object. We again implement this function using the C API and again lets wrap it in a kdb formatting function so we can view the data more clearly - lets call that function formatBytesAt.
 
 ```q
 q)formatBytes p:1 2 3
@@ -291,7 +291,7 @@ q)formatBytes enlist p
 0x0100000000000000
 0x805fe0e8b77f0000       <-- points to p
 q)
-q)formatBytesMem 0x805fe0e8b77f0000
+q)formatBytesAt 0x805fe0e8b77f0000
 ,0x02
 ,0x80
 ,0x07
@@ -307,7 +307,7 @@ We see it works as expected.
 > **WARNING**: Because we are now accessing memory directly this can be very dangerous. In particular trying to access an invalid memory location is undefined and will likely cause a segmentation fault.
 
 ```q
-q)formatBytesMem 0x005c009fa57f0089   <-- random address
+q)formatBytesAt 0x005c009fa57f0089   <-- random address
 Sorry, this application or an associated library has encountered a fatal error and will exit.
 If known, please email the steps to reproduce this error to tech@kx.com
 with a copy of the kdb+ startup banner and the info printed below.
@@ -317,7 +317,7 @@ SIGSEGV: Fault address (nil)
 
 ### Symbols are Interned Strings
 
-We can now "prove" that symbols are interned strings (only one copy stored in memory). In C strings are stored as a list of characters with a special null terminator at the end so we can again use the C API to read consecutive characters at a memory location until we encounter a null terminator. We implement this function, dynamically load it and call it getSymMemLocation.
+We can now "prove" that symbols are interned strings (only one copy stored in memory). In C strings are stored as a list of characters with a special null terminator at the end so we can again use the C API to read consecutive characters at a memory location until we encounter a null terminator. We implement this function, dynamically load it and call it symAt.
 
 ```q
 q)a:`testSymbol;
@@ -339,7 +339,7 @@ q)formatBytes b
 0x03000000
 0x0838870000000000
 q)
-q)getSymMemLocation 0x0838870000000000
+q)symAt 0x0838870000000000
 `testSymbol
 ```
 So we see that a and b despite being 2 separate variables contain the same memory location and that at that memory location we have `testSymbol stored as expected.
@@ -359,10 +359,10 @@ q)367312-367280
 ```
 We create a simple boolean list and by comparing the bytes used before and after kdb+ has assigned 32 bytes for the list l which as expected is a power of 2.
 
-However the list itself is only using 18 of those bytes: 8 for the header, 8 for the length of the list and 2 for the 2 booleans. We can confirm that with counting the result from rbx.
+However the list itself is only using 18 of those bytes: 8 for the header, 8 for the length of the list and 2 for the 2 booleans. We can confirm that with counting the result from objBytes.
 
 ```q
-q)count rbx l
+q)count objBytes l
 18
 ```
 We can check the location of the k0 struct for l by putting it in a mixed list:
@@ -386,7 +386,7 @@ q).Q.w[]`used
 q)l,:13?0b
 q).Q.w[]`used
 367744
-q)count rbx l
+q)count objBytes l
 31
 q)formatBytes enlist l
 ,0x01
@@ -434,7 +434,7 @@ q)(first formatBytes ::) each (`int$-16+2 xexp 5+til 5)?\:0b
 
 ### Dictionaries, Tables & Keyed Tables Revisited
 
-Lets use formatBytesMem to prove that a dictionary is just a list of keys and a list of values
+Lets use formatBytesAt to prove that a dictionary is just a list of keys and a list of values
 
 ```q
 q)d:`c1`c2`c3!(n?`3;n?100.0;10*n?100)
@@ -449,7 +449,7 @@ q)formatBytes d
 0x004dd242537f0000  <-- keys location
 0x8056d142537f0000  <-- values location
 
-q)formatBytesMem 0x004dd242537f0000  <-- keys location
+q)formatBytesAt 0x004dd242537f0000  <-- keys location
 ,0x02
 ,0x80
 ,0x0b   <-- list of symbols
@@ -460,10 +460,10 @@ q)formatBytesMem 0x004dd242537f0000  <-- keys location
 0x18468d0100000000  |--> Locations of the key values
 0x48468d0100000000  |
 
-q)getSymMemLocation  each (0x08748d0100000000;0x18468d0100000000;0x48468d0100000000)
+q)symAt  each (0x08748d0100000000;0x18468d0100000000;0x48468d0100000000)
 `c1`c2`c3
 
-q)formatBytesMem 0x8056d142537f0000  <-- values location
+q)formatBytesAt 0x8056d142537f0000  <-- values location
 ,0x02
 ,0x80
 ,0x00    <-- mixed list
@@ -474,7 +474,7 @@ q)formatBytesMem 0x8056d142537f0000  <-- values location
 0x0054d042537f0000   <-- list of values for c2
 0x0078d042537f0000   <-- list of values for c3
 
-q)formatBytesMem each (0x00dcd142537f0000;0x0054d042537f0000;0x0078d042537f0000)
+q)formatBytesAt each (0x00dcd142537f0000;0x0054d042537f0000;0x0078d042537f0000)
 ,0x06 ,0x80 ,0x0b ,0x00 0x00000000 0x6400000000000000 0xa8468d0100000000 0xd8..
 ,0x06 ,0x80 ,0x09 ,0x00 0x00000000 0x6400000000000000 0x000078aff9f94140 0x00..
 ,0x06 ,0x80 ,0x07 ,0x00 0x00000000 0x6400000000000000 0xbc02000000000000 0x70..
@@ -493,7 +493,7 @@ q)formatBytes t
 0x03000000
 0xa044d242537f0000  <-- location of d
 
-q)formatBytesMem[0xa044d242537f0000]~'formatBytes d
+q)formatBytesAt[0xa044d242537f0000]~'formatBytes d
 11110111b
 ```
 
@@ -512,7 +512,7 @@ q)formatBytes kt
 0x0200000000000000
 0x4056d142537f0000   <-- key table address
 0xa048d142537f0000   <-- value table address
-q)formatBytesMem 0x4056d142537f0000  <-- key table address
+q)formatBytesAt 0x4056d142537f0000  <-- key table address
 ,0x00
 ,0x80
 ,0x62
@@ -520,7 +520,7 @@ q)formatBytesMem 0x4056d142537f0000  <-- key table address
 0x00000000
 0x804ed242537f0000  <-- dictionary address
 
-q)formatBytesMem 0x804ed242537f0000  <-- dictionary address
+q)formatBytesAt 0x804ed242537f0000  <-- dictionary address
 ,0x01
 ,0x80
 ,0x63
@@ -530,7 +530,7 @@ q)formatBytesMem 0x804ed242537f0000  <-- dictionary address
 0x0048d242537f0000  <-- list of keys address
 0x2048d242537f0000  <-- list of values address
 
-q)formatBytesMem 0x0048d242537f0000 <-- list of keys address
+q)formatBytesAt 0x0048d242537f0000 <-- list of keys address
 ,0x01
 ,0x80
 ,0x0b  <-- symbol list
@@ -539,7 +539,7 @@ q)formatBytesMem 0x0048d242537f0000 <-- list of keys address
 0x0100000000000000  <-- 1 element list
 0x08748d0100000000  <-- address of symbol
 
-q)getSymMemLocation 0x08748d0100000000
+q)symAt 0x08748d0100000000
 `c1
 ```
 
@@ -594,7 +594,7 @@ q)formatBytes[f]
 0x7008d142537f0000
 0xc02dd242537f0000
 
-q)formatBytesMem 0x8048d242537f0000
+q)formatBytesAt 0x8048d242537f0000
 ,0x01
 ,0x80
 ,0x04

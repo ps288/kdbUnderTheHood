@@ -7,31 +7,31 @@
 
 
 //takes any kdb object and returns the byte represention
-rbx:`returnBytesX 2:(`returnBytesX;1);                          //takes any kdb object and returns the byte represention
+objBytes:`returnBytesX 2:(`objBytes;1);                          //takes any kdb object and returns the byte represention
 
-getCount:`returnBytesX 2:(`getCount;1);                         //need this to get the count of objects we don't think of having a count eg. lamdas
+rawCount:`returnBytesX 2:(`rawCount;1);                         //need this to get the count of objects we don't think of having a count eg. lamdas
 
 
 //takes a memory location an returns byte represenation of kdb object there
 //CAREFUL: If no kdb object there the result is nonesense
 //A bad memory location will cause a crash
-getMemLocation:`returnBytesX 2:(`getMemLocation;1);
+objBytesAt:`returnBytesX 2:(`objBytesAt;1);
 
 getAddress:`returnBytesX 2:(`getAddress;1);
 
 //takes a memory location an returns the type of kdb object there
 //same warnings above apply here
-getTypeMemLocation:`returnBytesX 2:(`getTypeMemLocation;1);
+typeAt:`returnBytesX 2:(`typeAt;1);
 
 //takes a memory location an returns the count of kdb object there
 //same warnings above apply here
-getCountMemLocation:`returnBytesX 2:(`getCountMemLocation;1);
+rawCountAt:`returnBytesX 2:(`rawCountAt;1);
 
-getSymMemLocation:`returnBytesX 2:(`getSymMemLocation;1);
+symAt:`returnBytesX 2:(`symAt;1);
 
-getByteMemLocation:`returnBytesX 2:(`getByteMemLocation;1);
+cstringAt:`returnBytesX 2:(`cstringAt;1);
 
-getNBytesMemLocation:`returnBytesX 2:(`getNBytesMemLocation;2);
+bytesAt:`returnBytesX 2:(`bytesAt;2);
 
 
 /////////////
@@ -39,7 +39,7 @@ getNBytesMemLocation:`returnBytesX 2:(`getNBytesMemLocation;2);
 /////////////
 
 //helper function to format a byte representaion of K object
-cutInds:{[t;n]
+fieldOffsets:{[t;n]
   r:0 1 2 3 4 8;  //all K objects share common header positions
   //complex datatypes
   if[any t=99 105;:r,16 24];
@@ -65,11 +65,11 @@ cutInds:{[t;n]
   :r,s;
  };
 
-TWOSC: -128 64 32 16 8 4 2 1;
-twos:{sum TWOSC * 0b vs first x};
-svtwos:sv[0x0;] reverse ::;
+BITWEIGHTS: -128 64 32 16 8 4 2 1;
+byteToInt:{sum BITWEIGHTS * 0b vs first x};
+bytesToInt:sv[0x0;] reverse ::;
 
 //formatting functions
-formatBytes:{[x] cutInds[type x;getCount x] cut rbx x};
-formatInts:{((twos;svtwos) 1<count each x)@'x};
-formatBytesMem:{[x] cutInds[getTypeMemLocation x;getCountMemLocation x] cut getMemLocation x};
+formatBytes:{[x] fieldOffsets[type x;rawCount x] cut objBytes x};
+fieldsToInts:{((byteToInt;bytesToInt) 1<count each x)@'x};
+formatBytesAt:{[x] fieldOffsets[typeAt x;rawCountAt x] cut objBytesAt x};
