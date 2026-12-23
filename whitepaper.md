@@ -432,6 +432,71 @@ q)(first formatBytes ::) each (`int$-16+2 xexp 5+til 5)?\:0b
 \\ subtract 16 for header and length of list
 ```
 
+### Memory mapping & The meaning of "a"
+
+So far a has always been 0x80. Lets save a small splayed table, load it back in and look at one of its columns:
+
+```q
+q)`:data/tab/ set ([]c1:1 2 3;c2:3 4 5f)
+q)\l data/tab
+q)c:tab`c1
+q)formatBytes c
+,0xfe    <-- m is now -2
+,0x20    <-- a is no longer 0x80
+,0x07
+,0x00
+0x04000000
+0x0300000000000000
+0x0100000000000000
+0x0200000000000000
+0x0300000000000000
+```
+
+Compare with a copy that kdb+ has to allocate itself:
+
+```q
+q)4#formatBytes c+0
+,0x02
+,0x80    <-- back to 0x80
+,0x07
+,0x00
+```
+
+The values are the same, so the difference must be where they live. On Linux we can check the address of c against the files mapped by the process:
+
+```q
+q)getAddress c
+0x00f0265453740000    <-- little endian, ie. 0x74535426f000
+q)-1 system"grep tab/c1 /proc/",string[.z.i],"/maps";
+74535426f000-745354270000 rw-p ... data/tab/c1
+```
+
+/proc/&lt;pid&gt;/maps is Linux's list of the memory regions in a process and the file behind each one. The first column is the start and end address of the region, so subtracting them gives its size:
+
+```q
+q)(-/)0x0 sv/:(0x0000745354270000;0x000074535426f000)
+4096
+q)hcount `:data/tab/c1
+40
+```
+
+The file is only 40 bytes (16 for the header and length, plus 3 longs of 8 bytes each), but memory is mapped in whole pages and 4096 bytes is the size of one page here (you can check yours with `getconf PAGESIZE`).
+
+The k0 struct for c sits exactly at the start of the mapped file. We can deduce that for a simple column a=0x20 marks a memory mapped object, rather than one allocated by kdb+.
+
+In fact the flag is already in the file:
+
+```q
+q)8#read1 `:data/tab/c1
+0xfe20070000000000
+```
+
+The file starts with a k0 header, so kdb+ can map it and use it as a K object without copying the data. This is part of why loading a splayed table is so fast.
+
+Note that the formula for m above doesn't apply here, as this memory did not come from the buddy allocator.
+
+> a is for internal use and its values may differ between versions. This was run on KDB-X 5.0. Other mapped objects, such as nested lists, can have different values.
+
 ### Dictionaries, Tables & Keyed Tables Revisited
 
 Lets use formatBytesAt to prove that a dictionary is just a list of keys and a list of values
