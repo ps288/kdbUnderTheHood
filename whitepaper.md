@@ -1,7 +1,7 @@
 ---
 authors:
     - Peter Storeng
-date: April 2022
+date: April 2022 (updated December 2026)
 keywords: kdb+, q, C
 ---
 
@@ -10,7 +10,7 @@ keywords: kdb+, q, C
 
 ## Introduction
 
- kdb+ is mostly implemented in the relatively low language C making q a relatively high level language. Abstracting the lower level stuff behind the q language gives lots of benefits: q becomes very powerful and means we can do a lot with a small amount of code, coding time is very quick, we don't need to worry about compiling and we have performance optimisations built in.
+ kdb+ is mostly implemented in the relatively low level language C making q a relatively high level language. Abstracting the lower level stuff behind the q language gives lots of benefits: q becomes very powerful and means we can do a lot with a small amount of code, coding time is very quick, we don't need to worry about compiling and we have performance optimisations built in.
 
 
  Still an understanding of the basic building blocks of kdb+ is important for the informed developer. It allows an understanding of why some operations are fast with low memory overhead while others are less so. 
@@ -106,8 +106,8 @@ q)fieldsToInts formatBytes 7j
 0        <-- m
 -128     <-- a
 -7       <-- t
-0        <-- C
-3i       <-- u
+0        <-- u
+3i       <-- r
 7        <-- j
 ```
 
@@ -244,8 +244,8 @@ q)formatBytes t
 0xc00825df8b7f0000   <--- location of dictionary d
 ```
 
-```bash
-kt:1!t
+```q
+q)kt:1!t
 q)
 q)kt
 a| b c
@@ -385,7 +385,7 @@ q)count objBytes l
 q)getAddress l
 0x809fd542537f0000     <-- l still at the same location
 ```
-There has been no increase in the bytes used because we still had some space in what kdb+ had allocated for l. What happens we go over that limit:
+There has been no increase in the bytes used because we still had some space in what kdb+ had allocated for l. What happens if we go over that limit:
 
 ```q
 q).Q.w[]`used
@@ -411,7 +411,7 @@ q)(first formatBytes ::) each (`int$-16+2 xexp 5+til 5)?\:0b
 ,0x03
 ,0x04
 ,0x05
-\\ subtract 16 for header and length of list
+/ subtract 16 for header and length of list
 ```
 
 ### Memory mapping & The meaning of "a"
@@ -484,6 +484,7 @@ Note that the formula for m above doesn't apply here, as this memory did not com
 Lets use formatBytesAt to prove that a dictionary is just a list of keys and a list of values
 
 ```q
+q)n:100
 q)d:`c1`c2`c3!(n?`3;n?100.0;10*n?100)
 q)
 q)formatBytes d
@@ -660,6 +661,6 @@ q)formatBytesAt 0x8048d242537f0000
 
 ## Conclusion
 
-We have provided an overview of how kdb+ data objects are layed out in memory. An understanding of what is going on "under the hood" can lead to better coding decisions are more efficient code. To do this we made use of the low level C language through the C API. 
+We have provided an overview of how kdb+ data objects are laid out in memory. An understanding of what is going on "under the hood" can lead to better coding decisions and more efficient code. To do this we made use of the low level C language through the C API. 
 
 Kdb+ has many positives but one drawback is that it is inefficient at implementing algorithms with many scalar operations. However C has no such limitation and thus for example where implementing a specific sorting algorithm in q directly would be slow. Implementing in C and dynamically loading through the C API is an efficient way to implement custom algorithms and bring your algorithms to the data rather than vice versa. An understanding of the k0 struct and the C API makes this possible.
