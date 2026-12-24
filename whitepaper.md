@@ -91,7 +91,7 @@ q)formatBytes 7j
 ,0x00    <---- m - for internal use (size: 1 byte)
 ,0x80    <---- a - for internal use (size: 1 byte)
 ,0xf9    <---- t - the kdb type     (size: 1 byte)
-,0x01    <---- attribute flag, not really relevant for atoms (size: 1 byte) 
+,0x00    <---- attribute flag, not really relevant for atoms (size: 1 byte) 
 0x03000000    <---- r, the reference count of this object    (size: 4 bytes)
 0x0700000000000000    <---- j - the 8 byte long containing   (size: 8 bytes)
 
