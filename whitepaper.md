@@ -365,16 +365,10 @@ However the list itself is only using 18 of those bytes: 8 for the header, 8 for
 q)count objBytes l
 18
 ```
-We can check the location of the k0 struct for l by putting it in a mixed list:
+We can check the location of the k0 struct for l with another small C API function, getAddress, which returns the memory address of a kdb+ object as a list of 8 bytes:
 
 ```q
-q)formatBytes enlist l
-,0x01
-,0x80
-,0x00
-,0x00
-0x02000000
-0x0100000000000000
+q)getAddress l
 0x809fd542537f0000    <-- location of l
 ```
 
@@ -388,13 +382,7 @@ q).Q.w[]`used
 367744
 q)count objBytes l
 31
-q)formatBytes enlist l
-,0x01
-,0x80
-,0x00
-,0x00
-0x02000000
-0x0100000000000000
+q)getAddress l
 0x809fd542537f0000     <-- l still at the same location
 ```
 There has been no increase in the bytes used because we still had some space in what kdb+ had allocated for l. What happens we go over that limit:
@@ -408,13 +396,7 @@ q).Q.w[]`used
 q)367840-367808
 32
 q)
-q)formatBytes enlist l
-,0x01
-,0x80
-,0x00
-,0x00
-0x02000000
-0x0100000000000000
+q)getAddress l
 0x404cd242537f0000   <-- new memory address for l
 ```
 We see that now we have another 32 bytes used and the location of l has changed. We have now allocated 64 bytes for l at a different location and the original location for l is now unused so a net increase in 32 bytes.
