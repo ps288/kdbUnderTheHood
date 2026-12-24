@@ -40,12 +40,12 @@ typedef struct k0{
     struct k0*k;
     struct{
       J n;            // number of elements in vector
-      G G0[1];
+      G G0[];
     };
   };
 }*K;
 
-typedef char*S,C;typedef unsigned char G;typedef short H;typedef int I;typedef long long J;typedef float E;typedef double F;typedef void V;
+typedef char*S,C;typedef unsigned char G;typedef short H;typedef int I;typedef long long J;typedef float E;typedef double F;typedef void V;typedef unsigned long long UJ;
 
 ```
 
@@ -150,7 +150,7 @@ union{
     struct k0*k;
     struct{
       J n;            // number of elements in vector
-      G G0[1];
+      G G0[];
     };
 ```
 
@@ -158,7 +158,7 @@ union{
 2) The case where we have a list where the union member is: 
    struct{
       J n;            // number of elements in vector
-      G G0[1];
+      G G0[];
     };
 
 3) The case where we have more complex data. A table for example.
@@ -176,10 +176,10 @@ q)formatBytes 7 8h
 0x0700              -|---> the 6th member of k0 struct
 0x0800              -|
 ```
-Lists are where things start to get interesting. In this case the 6th member is:  struct {J n;G G0[1];}.
+Lists are where things start to get interesting. In this case the 6th member is:  struct {J n;G G0[];}.
 The 8 bytes (J n, a long long) are the length of the list, followed by the n entries in the list. (Note that prior to v3.0 this was I n; - a 4 byte (32 bit) integer and hence the old 2 billion list limit: 2billion ~ 2 xexp 31) (31 as one bit needed for the sign).
 
-Here kdb+ takes advantage of an old C hack, known as the struct hack (now formalised in later versions of C and known as a flexible array member) where the last member is a one element array. In actual fact the memory is managed manually by kdb+ and is allocated so that all list elements fit in and that the size of G0 is really n*sizeof(type).
+Here kdb+ takes advantage of a C feature known as a flexible array member, where the last member of a struct is an array with no size given (G0[]). Older versions of k.h declared it as a one element array, G0[1], which is an old C trick known as the struct hack. Flexible array members are the formalised version of this, added in C99. The layout in memory is the same either way: G0 starts 16 bytes into the object. In actual fact the memory is managed manually by kdb+ and is allocated so that all list elements fit in and that the size of G0 is really n*sizeof(type).
 
 ### Mixed Lists
 
