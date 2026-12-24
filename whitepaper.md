@@ -344,6 +344,39 @@ q)symAt 0x0838870000000000
 ```
 So we see that a and b despite being 2 separate variables contain the same memory location and that at that memory location we have `testSymbol stored as expected.
 
+### Enumerated Symbols
+
+An enumerated symbol list doesn't store a pointer for each symbol. Instead it stores the index of each symbol in another list, known as the domain:
+
+```q
+q)sym:`a`b`c
+q)e:`sym$`c`a`c
+q)formatBytes e
+,0x02
+,0x80
+,0x14    <-- 20, an enumerated symbol list
+,0x00
+0x03000000
+0x0300000000000000    <-- 3 elements
+0x0200000000000000    <-- index of `c in sym
+0x0000000000000000    <-- index of `a in sym
+0x0200000000000000    <-- index of `c in sym
+0xf8c62b3c00000000    <-- what is this?
+```
+
+There is an extra 8 bytes after the last element, which is not included in the count. How does kdb+ know that these are indexes into sym and not some other list? The type doesn't tell us, as enumerations over different domains all have type 20. Lets treat the extra 8 bytes as a symbol:
+
+```q
+q)symAt last formatBytes e
+`sym
+q)key e
+`sym
+```
+
+So it is a pointer to the interned name of the domain. An enumerated atom is the same, with a single index followed by the pointer.
+
+> The layout is different for an enumerated column loaded from disk: the pointer is in the 8 bytes just before the k0 struct, so formatBytes does not show it. This was run on KDB-X 5.0 and may differ in other versions.
+
 ### Memory usage & The meaning of "m"
 
 We know that kdb+’s buddy-memory algorithm allocates according to powers of 2. Lets see how that memory is used.

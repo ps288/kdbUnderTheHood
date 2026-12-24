@@ -44,7 +44,9 @@ fieldOffsets:{[t;n]
   //complex datatypes
   if[any t=99 105;:r,16 24];
   if[any t=98 102 103, 106+til 6;:r];
-  if[(t within 20 76) or any t=77 100 104 112;:r,16+8*til n];
+  if[t within -76 -20;:r,16];    //enumerated symbol atom: index, then pointer to the domain name
+  if[t within 20 76;:r,16+8*til n+1];    //enumerated symbol list: indices, then pointer to the domain name
+  if[any t=77 100 104 112;:r,16+8*til n];
   if[t within 78 97;'`NYI];     //TODO these type
 
   //basic datatypes
@@ -69,7 +71,10 @@ BITWEIGHTS: -128 64 32 16 8 4 2 1;
 byteToInt:{sum BITWEIGHTS * 0b vs first x};
 bytesToInt:sv[0x0;] reverse ::;
 
+//cut bytes b at offsets o. Ignores offsets past the end (mapped enumerated lists have no trailing domain pointer)
+cutFields:{[o;b] (o where o<count b) cut b};
+
 //formatting functions
-formatBytes:{[x] fieldOffsets[type x;rawCount x] cut objBytes x};
+formatBytes:{[x] cutFields[fieldOffsets[type x;rawCount x];objBytes x]};
 fieldsToInts:{((byteToInt;bytesToInt) 1<count each x)@'x};
-formatBytesAt:{[x] fieldOffsets[typeAt x;rawCountAt x] cut objBytesAt x};
+formatBytesAt:{[x] cutFields[fieldOffsets[typeAt x;rawCountAt x];objBytesAt x]};

@@ -40,6 +40,8 @@ K objBytes(K x)
                 case -18: return copyBytes(x,12); break;
                 case -19: return copyBytes(x,12); break;
 
+                case -76 ... -20: return copyBytes(x,24); break;  //enumerated symbol atoms: 8 byte index then 8 byte pointer to the domain name
+
                 case   1: return copyBytes(x,16+xn); break;
                 case   2: return copyBytes(x,16+16*xn); break;
                 case   4: return copyBytes(x,16+xn); break;
@@ -59,7 +61,9 @@ K objBytes(K x)
                 case   18: return copyBytes(x,16+4*xn); break;
                 case   19: return copyBytes(x,16+4*xn); break;
 
-                case   20 ... 76: return copyBytes(x,16+8*xn); break;
+                //enumerated symbol lists: 8 byte indices then, if in memory, an 8 byte pointer to the domain name
+                //m is negative when mapped from disk. The pointer is then before the struct, so don't read past the end
+                case   20 ... 76: return copyBytes(x,16+8*xn+(x->m<0?0:8)); break;
 
                 case   77: return copyBytes(x,16+8*xn); break;
 
