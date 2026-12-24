@@ -21,7 +21,7 @@
 / ---------------------------------------------------------------------------
 / Helpers used on the slides (on top of what formatBytes.q gives you)
 / ---------------------------------------------------------------------------
-adr:{last formatBytes enlist x}             / the enlist trick: x's address as 8 bytes
+b:myVar:l:g:s:p:0;                         / create these names now so .Q.w deltas in `mem do not include q growing its table of globals
 refc:{0x0 sv reverse (formatBytesAt x) 4}  / raw r field of the object at address x
 u:{.Q.w[]`used}                             / bytes in use right now
 
@@ -93,11 +93,11 @@ D[`mem]:(
   "first each formatBytes each (t;myVar)";  / m bytes: 0x02 = 64-byte block
   "b:u[]; l:01b; u[]-b";                    / 32
   "count objBytes l";                            / 18 = 16 + 2 bools
-  "p:adr l;";
+  "p:getAddress l;";
   "b:u[]; l,:13?0b; u[]-b";                 / 0  - 31 bytes still fits
-  "p~adr l";                                / 1b - same address
+  "p~getAddress l";                         / 1b - same address
   "b:u[]; l,:2?0b; u[]-b";                  / 32 - 64-byte block in, 32-byte block freed
-  "p~adr l";                                / 0b - it moved. Next: Question 2, guids vs strings (65534 lands both on a power of two)
+  "p~getAddress l";                         / 0b - it moved. Next: Question 2, guids vs strings (65534 lands both on a power of two)
   "b:u[]; g:65534?0Ng; u[]-b";              / 1048576 = 2 xexp 20 -> 16 per guid
   "b:u[]; s:16#'string 65534?0Ng; u[]-b";   / 2621376 = 2 xexp 19 for the pointers + 65534*32 -> 40 per string
   "2621376%1048576")                        / 2.5
@@ -107,7 +107,7 @@ D[`mem]:(
 / ---------------------------------------------------------------------------
 D[`inplace]:(
   "list1:1 2 3;";
-  "p:adr list1;";
+  "p:getAddress list1;";
   "formatBytesAt p";                       / m=02 t=07 r=0, n=3, 1 2 3
   "@[`list1;1;1+];";
   "formatBytesAt p";                       / same address, now 1 3 3: in place
@@ -116,14 +116,14 @@ D[`inplace]:(
   "-16!list1";                              / 2i - shared, no copy yet
   "refc p";                                 / raw r field: one less than -16!
   "@[`list1;1;1+];";
-  "p~adr list1";                            / 0b - list1 was copied before the write
+  "p~getAddress list1";                     / 0b - list1 was copied before the write
   "list2";                                  / 1 3 3 - untouched, still at p
-  "x:til 10; p:adr x;";
+  "x:til 10; p:getAddress x;";
   "(formatBytes x)3";                       / ,0x00 - no attribute
   "x:`s#x;";
-  "(p~adr x;(formatBytes x)3)";             / expect same address, u = 0x01
+  "(p~getAddress x;(formatBytes x)3)";      / expect same address, u = 0x01
   "x:`u#x;";
-  "(p~adr x;(formatBytes x)3)")             / expect new address, u = 0x02
+  "(p~getAddress x;(formatBytes x)3)")      / expect new address, u = 0x02
 
 / ---------------------------------------------------------------------------
 / DEMO 5: symbols that never die, and the one null   (slide "Symbols that never die, and the one null")
@@ -141,9 +141,9 @@ D[`syms]:(
   ".Q.w[]`syms`symw";                       / has not gone down
   "type (::)";                              / 101h
   "n1:(::); n2:(::);";
-  "(adr n1)~adr n2";                        / 1b - one object
-  "typeAt adr n1";              / 101h
-  "bytesAt[adr n1;16]";        / the null's 16 raw bytes
+  "(getAddress n1)~getAddress n2";          / 1b - one object
+  "typeAt getAddress n1";       / 101h
+  "bytesAt[getAddress n1;16]"; / the null's 16 raw bytes
   "-16!(::)";
   "n3:(::);";
   "-16!(::)")                               / higher than before
